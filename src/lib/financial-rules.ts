@@ -1,4 +1,4 @@
-import { daysBetweenDateStrings, getBusinessToday } from "@/lib/date-utils";
+import { daysBetweenDateStrings, getBusinessToday, toBusinessDateString } from "@/lib/date-utils";
 import type { ContractType, InstallmentStatus } from "@/lib/types";
 
 /**
@@ -331,4 +331,57 @@ export function allocateSettlement(
   const waivedAmount = roundCents(Math.max(previousBalance - totalApplied, 0));
 
   return { allocations, totalPrincipalApplied, totalInterestApplied, totalApplied, previousBalance, waivedAmount };
+}
+
+export interface OnTimePaymentInstallmentInput {
+  dueDate: string;
+  status: InstallmentStatus;
+  /** null para parcela ainda não paga. */
+  paidAt: string | null;
+}
+
+export interface OnTimePaymentRateResult {
+  /** Parcelas já vencidas até a data de referência (de contratos não cancelados). */
+  dueCount: number;
+  /** Dessas, quantas foram pagas até a própria due_date (inclusive). */
+  onTimeCount: number;
+  /** onTimeCount / dueCount em percentual (0–100), arredondado ao inteiro — null sem nenhuma parcela vencida ainda (cliente novo, sem histórico). */
+  ratePercent: number | null;
+}
+
+/**
+ * Taxa de pontualidade de um cliente: das parcelas que já venceram (em
+ * qualquer contrato dele, somados — um cliente pode ter mais de um
+ * empréstimo/venda ao mesmo tempo), quantas foram pagas até a própria data
+ * de vencimento, inclusive no próprio dia. Uma parcela paga COM atraso
+ * conta no denominador (já venceu) mas não no numerador (não foi em dia) —
+ * diferente de "paga ou não", que é outra métrica. Parcelas que ainda nem
+ * venceram nunca entram na conta (não dá pra julgar pontualidade de algo
+ * que ainda não tinha prazo pra cumprir).
+ *
+ * Função PURA — quem chama já deve ter filtrado fora as parcelas de
+ * contratos cancelados (mesma convenção usada no resto do app para
+ * qualquer indicador agregado).
+ */
+export function calculateOnTimePaymentRate(
+  installments: OnTimePaymentInstallmentInput[],
+  referenceDate: Date = new Date(),
+): OnTimePaymentRateResult {
+  const today = getBusinessToday(referenceDate);
+  const due = installments.filter((installment) => daysBetweenDateStrings(installment.dueDate, today) >= 0);
+
+  const onTime = due.filter((installment) => {
+    if (installment.status !== "pago" || !installment.paidAt) return false;
+    const paidDateStr = toBusinessDateString(new Date(installment.paidAt));
+    return daysBetweenDateStrings(installment.dueDate, paidDateStr) <= 0;
+  });
+
+  const dueCount = due.length;
+  const onTimeCount = onTime.length;
+
+  return {
+    dueCount,
+    onTimeCount,
+    ratePercent: dueCount > 0 ? Math.round((onTimeCount / dueCount) * 100) : null,
+  };
 }

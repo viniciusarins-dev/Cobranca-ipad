@@ -3,6 +3,7 @@ import {
   allocateSettlement,
   calculateFinancedAmount,
   calculateLateInterest,
+  calculateOnTimePaymentRate,
   calculateRenewalInterest,
   daysLate,
   roundCents,
@@ -292,5 +293,60 @@ describe("allocateSettlement (quitação total)", () => {
     expect(result.waivedAmount).toBe(318);
     expect(result.allocations[0].principalApplied).toBe(0);
     expect(result.allocations[0].interestApplied).toBe(0);
+  });
+});
+
+describe("calculateOnTimePaymentRate", () => {
+  it("sem nenhuma parcela vencida ainda: null (cliente novo, sem histórico)", () => {
+    const result = calculateOnTimePaymentRate(
+      [{ dueDate: "2026-02-01", status: "pendente", paidAt: null }],
+      REF,
+    );
+    expect(result).toEqual({ dueCount: 0, onTimeCount: 0, ratePercent: null });
+  });
+
+  it("paga exatamente no dia do vencimento conta como em dia", () => {
+    const result = calculateOnTimePaymentRate(
+      [{ dueDate: "2026-01-15", status: "pago", paidAt: "2026-01-15T18:00:00Z" }],
+      REF,
+    );
+    expect(result).toEqual({ dueCount: 1, onTimeCount: 1, ratePercent: 100 });
+  });
+
+  it("paga depois do vencimento conta no total, mas não como em dia", () => {
+    const result = calculateOnTimePaymentRate(
+      [{ dueDate: "2026-01-15", status: "pago", paidAt: "2026-01-18T18:00:00Z" }],
+      REF,
+    );
+    expect(result).toEqual({ dueCount: 1, onTimeCount: 0, ratePercent: 0 });
+  });
+
+  it("parcela vencida e ainda não paga conta no total, nunca em dia", () => {
+    const result = calculateOnTimePaymentRate([{ dueDate: "2026-01-15", status: "atrasado", paidAt: null }], REF);
+    expect(result).toEqual({ dueCount: 1, onTimeCount: 0, ratePercent: 0 });
+  });
+
+  it("parcela que ainda nem venceu nunca entra na conta", () => {
+    const result = calculateOnTimePaymentRate(
+      [
+        { dueDate: "2026-01-15", status: "pago", paidAt: "2026-01-15T12:00:00Z" },
+        { dueDate: "2026-02-01", status: "pendente", paidAt: null },
+      ],
+      REF,
+    );
+    expect(result).toEqual({ dueCount: 1, onTimeCount: 1, ratePercent: 100 });
+  });
+
+  it("soma parcelas de vários contratos do mesmo cliente numa taxa só", () => {
+    const result = calculateOnTimePaymentRate(
+      [
+        { dueDate: "2026-01-10", status: "pago", paidAt: "2026-01-10T12:00:00Z" }, // contrato A, em dia
+        { dueDate: "2026-01-12", status: "pago", paidAt: "2026-01-14T12:00:00Z" }, // contrato A, atrasado
+        { dueDate: "2026-01-15", status: "pago", paidAt: "2026-01-15T12:00:00Z" }, // contrato B, em dia
+        { dueDate: "2026-01-16", status: "pago", paidAt: "2026-01-20T12:00:00Z" }, // contrato B, atrasado
+      ],
+      REF,
+    );
+    expect(result).toEqual({ dueCount: 4, onTimeCount: 2, ratePercent: 50 });
   });
 });

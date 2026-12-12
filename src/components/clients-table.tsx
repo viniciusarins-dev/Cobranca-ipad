@@ -78,12 +78,11 @@ export function ClientsTable({ contracts }: { contracts: ContractWithClient[] })
           {/* Mobile/tablet: cards (sem colunas cortadas nem rolagem horizontal). */}
           <div className="flex flex-col gap-2 md:hidden">
             {filtered.map((contract) => (
-              <Link
+              <div
                 key={contract.id}
-                href={`/contracts/${contract.id}`}
-                className="block rounded-xl border border-border bg-card p-3 text-sm transition-colors hover:bg-primary/8"
+                className="rounded-xl border border-border bg-card p-3 text-sm transition-colors hover:bg-primary/8"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <Link href={`/clientes/${contract.client.id}`} className="flex min-w-0 items-center gap-3">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-primary to-accent-cyan text-xs font-bold text-primary-foreground">
                     {initials(contract.client.name)}
                   </span>
@@ -92,14 +91,17 @@ export function ClientsTable({ contracts }: { contracts: ContractWithClient[] })
                     <p className="truncate text-xs text-muted-foreground">{formatPhone(contract.client.phone)}</p>
                   </div>
                   <ContractStatusBadge status={contract.status} />
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                </Link>
+                <Link
+                  href={`/contracts/${contract.id}`}
+                  className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+                >
                   <ContractTypeBadge type={contract.type} />
                   <span>{formatCurrency(contract.total_amount)}</span>
                   <span>{contract.installments_count}x</span>
                   <span>{PERIODICITY_LABELS[contract.periodicity]}</span>
-                </div>
-              </Link>
+                </Link>
+              </div>
             ))}
           </div>
 
@@ -122,7 +124,7 @@ export function ClientsTable({ contracts }: { contracts: ContractWithClient[] })
                   <TableRow key={contract.id} className="cursor-pointer hover:bg-primary/8">
                     <TableCell>
                       <Link
-                        href={`/contracts/${contract.id}`}
+                        href={`/clientes/${contract.client.id}`}
                         className="-mx-4 -my-3 flex items-center gap-3 px-4 py-3 font-medium text-foreground"
                       >
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-primary to-accent-cyan text-xs font-bold text-primary-foreground">
