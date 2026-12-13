@@ -177,7 +177,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">{formatDate(contract.created_at)}</span>
+                  <span className="text-xs text-muted-foreground">{formatDate(contract.created_at.slice(0, 10))}</span>
                   <ContractStatusBadge status={contract.status} />
                 </div>
               </Link>
